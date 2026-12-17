@@ -322,9 +322,9 @@ def main():
                 index=0
             )
             model_file = model_choice.split(" ")[0]
-            pixels_per_meter = st.number_input("Pixels per meter (calibration):", 1.0, 500.0, 10.0, 1.0,
-                                               help="Số pixel tương đương 1 mét trên mặt đường.")
-            speed_warning_threshold = st.number_input("Speed warning (km/h):", 1.0, 200.0, 50.0, 1.0)
+            pixels_per_meter = st.number_input("Pixels per meter (calibration):", 1.0, 500.0, 15.0, 1.0,
+                                               help="Số pixel tương đương 1 mét tại vùng tham chiếu (55% chiều cao khung hình, tự động bù phối cảnh).")
+            speed_warning_threshold = st.number_input("Speed warning (km/h):", 1.0, 200.0, 100.0, 1.0)
 
             conf_thresh = st.slider("Ngưỡng tự tin (Confidence Threshold):", 0.1, 1.0, 0.35, 0.05)
             iou_thresh = st.slider("Ngưỡng IoU (Non-Max Suppression):", 0.1, 1.0, 0.45, 0.05)
@@ -517,7 +517,8 @@ def main():
                 counter = VehicleCounter(
                     line_coords=((0, line_y), (width, line_y)),
                     polygon_coords=roi_coords,
-                    pixels_per_meter=pixels_per_meter
+                    pixels_per_meter=pixels_per_meter,
+                    frame_height=height
                 )
 
                 # Khu vực hiển thị kết quả

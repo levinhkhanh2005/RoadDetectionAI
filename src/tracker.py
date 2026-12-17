@@ -57,15 +57,25 @@ class VehicleCounter:
 
     def __init__(self, line_coords: Optional[Tuple[Tuple[int, int], Tuple[int, int]]] = None,
                  polygon_coords: Optional[List[Tuple[int, int]]] = None,
-                 pixels_per_meter: float = 10.0):
+                 pixels_per_meter: float = 10.0,
+                 frame_height: Optional[int] = None,
+                 horizon_ratio: float = 0.18,
+                 reference_y_ratio: float = 0.55):
         """
         Khởi tạo bộ đếm.
         :param line_coords: Tọa độ vạch đếm ((x1, y1), (x2, y2)).
         :param polygon_coords: Tọa độ đa giác vùng kiểm soát [(x, y), ...].
+        :param pixels_per_meter: Số pixel tương đương 1 mét tại vùng tham chiếu.
+        :param frame_height: Chiều cao khung hình (px) để bật bù phối cảnh theo chiều sâu.
+        :param horizon_ratio: Tỉ lệ vị trí đường chân trời theo chiều cao khung hình.
+        :param reference_y_ratio: Tỉ lệ vị trí hiệu chuẩn pixels_per_meter theo chiều cao.
         """
         self.line_coords = line_coords  # ((x1, y1), (x2, y2))
         self.polygon_coords = polygon_coords  # [(x, y), ...]
         self.pixels_per_meter = max(float(pixels_per_meter), 1e-6)
+        self.frame_height = int(frame_height) if frame_height and frame_height > 0 else None
+        self.horizon_ratio = float(horizon_ratio)
+        self.reference_y_ratio = float(reference_y_ratio)
         
         # Lưu vết tâm của các đối tượng: {track_id: [(cx, cy), ...]}
         self.tracks_history: Dict[int, List[Tuple[int, int]]] = defaultdict(list)
@@ -121,6 +131,25 @@ class VehicleCounter:
         cy = y2  # tâm đáy: mép dưới bbox
         return (cx, cy)
 
+    def _estimate_distance_meters(self, pt_prev: Tuple[int, int], pt_curr: Tuple[int, int]) -> float:
+        """Quy đổi quãng đường di chuyển (pixel) sang mét thực tế, có bù phối cảnh nếu biết frame_height."""
+        dx = float(pt_curr[0] - pt_prev[0])
+        dy = float(pt_curr[1] - pt_prev[1])
+        if self.frame_height is None:
+            return math.hypot(dx, dy) / self.pixels_per_meter
+
+        y_mid = (pt_prev[1] + pt_curr[1]) * 0.5
+        horizon_y = self.frame_height * self.horizon_ratio
+        ref_y = self.frame_height * self.reference_y_ratio
+        min_depth = max(self.frame_height * 0.08, 1.0)
+        depth = max(y_mid - horizon_y, min_depth)
+        ref_depth = max(ref_y - horizon_y, min_depth)
+        scale = max(depth / ref_depth, 0.35)
+
+        dx_m = dx / (self.pixels_per_meter * scale)
+        dy_m = dy / (self.pixels_per_meter * (scale ** 2))
+        return math.hypot(dx_m, dy_m)
+
     def determine_direction(self, pt_prev: Tuple[int, int], pt_curr: Tuple[int, int]) -> str:
         """
         Xác định hướng di chuyển so với vạch kẻ.
@@ -169,14 +198,16 @@ class VehicleCounter:
             if previous_points and previous_timestamps:
                 elapsed = object_timestamp - previous_timestamps[-1]
                 if elapsed > 0:
-                    distance_pixels = math.hypot(
-                        center[0] - previous_points[-1][0],
-                        center[1] - previous_points[-1][1],
-                    )
-                    raw_speed = distance_pixels / self.pixels_per_meter / elapsed * 3.6
+                    distance_meters = self._estimate_distance_meters(previous_points[-1], center)
+                    raw_speed = distance_meters / elapsed * 3.6
                     self.speed_history[track_id].append(raw_speed)
-                    self.speed_history[track_id] = self.speed_history[track_id][-5:]
-                    speed_kmh = sum(self.speed_history[track_id]) / len(self.speed_history[track_id])
+                    self.speed_history[track_id] = self.speed_history[track_id][-7:]
+                    sorted_speeds = sorted(self.speed_history[track_id])
+                    mid = len(sorted_speeds) // 2
+                    if len(sorted_speeds) % 2 == 1:
+                        speed_kmh = sorted_speeds[mid]
+                    else:
+                        speed_kmh = (sorted_speeds[mid - 1] + sorted_speeds[mid]) / 2.0
             self.current_speeds[track_id] = speed_kmh
             obj["speed_kmh"] = round(speed_kmh, 1)
 

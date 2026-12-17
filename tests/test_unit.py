@@ -156,6 +156,28 @@ class TestGeometryAndTracker(unittest.TestCase):
         self.assertNotIn(9, counter.current_speeds)
         self.assertEqual(counter.get_speed_summary()["warning_count"], 0)
 
+    def test_perspective_compensation_stabilizes_bottom_half_speed(self):
+        # Khung hình 1000px: ở vùng thấp (y ~ 875), pixel/mét lớn hơn vùng tham chiếu (y = 650)
+        counter = VehicleCounter(pixels_per_meter=10, frame_height=1000)
+        # Xe ở nửa dưới (y từ 860 -> 890 trong 0.1s, tức 300 px/s)
+        counter.update([{"track_id": 11, "class_en": "car", "bbox": [100, 820, 160, 860]}], timestamp=0.0)
+        bottom_obj = {"track_id": 11, "class_en": "car", "bbox": [100, 850, 160, 890]}
+        counter.update([bottom_obj], timestamp=0.1)
+        # Nếu không bù phối cảnh: 30 / 10 / 0.1 * 3.6 = 108.0 km/h; có bù phối cảnh sẽ giảm mạnh
+        self.assertLess(bottom_obj["speed_kmh"], 45.0)
+        self.assertGreater(bottom_obj["speed_kmh"], 20.0)
+
+    def test_median_smoothing_rejects_single_frame_spike(self):
+        counter = VehicleCounter(pixels_per_meter=10)
+        # Xe đi đều 10 px/s -> 3.6 km/h qua 4 bước, xen giữa 1 bước nhiễu nhảy 200 px
+        counter.update([{"track_id": 12, "class_en": "car", "bbox": [0, 0, 20, 20]}], timestamp=0.0)
+        counter.update([{"track_id": 12, "class_en": "car", "bbox": [0, 10, 20, 30]}], timestamp=1.0)
+        counter.update([{"track_id": 12, "class_en": "car", "bbox": [0, 20, 20, 40]}], timestamp=2.0)
+        counter.update([{"track_id": 12, "class_en": "car", "bbox": [0, 220, 20, 240]}], timestamp=3.0)
+        obj_after = {"track_id": 12, "class_en": "car", "bbox": [0, 230, 20, 250]}
+        counter.update([obj_after], timestamp=4.0)
+        self.assertAlmostEqual(obj_after["speed_kmh"], 3.6, places=1)
+
 
 class TestVisualizerAndDetector(unittest.TestCase):
     def test_detector_constants(self):
