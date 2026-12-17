@@ -117,7 +117,7 @@ def process_video_or_camera(args):
     # Thiet lap vach dem cat ngang duong (ti le theo line-y)
     line_y = int(frame_height * args.line_y)
     counting_line = ((0, line_y), (frame_width, line_y))
-    counter = VehicleCounter(line_coords=counting_line)
+    counter = VehicleCounter(line_coords=counting_line, frame_height=frame_height)
     db = None
     run_session = None
     if args.camera_id is not None and args.location_id is not None:

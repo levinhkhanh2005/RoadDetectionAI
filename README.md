@@ -1,166 +1,108 @@
-# ĐỒ ÁN MÔN HỌC: TRÍ TUỆ NHÂN TẠO (ARTIFICIAL INTELLIGENCE)
-## ĐỀ TÀI: XÂY DỰNG HỆ THỐNG NHẬN DIỆN VÀ ĐẾM PHƯƠNG TIỆN GIAO THÔNG ĐƯỜNG BỘ
+# RoadDetectionAI
 
-![Python](https://img.shields.io/badge/Python-3.10%2B-blue)
-![YOLOv8](https://img.shields.io/badge/Model-YOLOv8-green)
-![OpenCV](https://img.shields.io/badge/OpenCV-4.x-red)
-![Streamlit](https://img.shields.io/badge/UI-Streamlit-orange)
+Ứng dụng phát hiện, theo dõi và đếm phương tiện đường bộ từ ảnh, video hoặc camera. Dự án dùng YOLO (Ultralytics), ByteTrack, OpenCV, Streamlit và PostgreSQL.
 
----
+## Tính năng
 
-## 📌 Giới thiệu đề tài
-Hệ thống giải quyết bài toán thị giác máy tính trong hệ thống giao thông thông minh (Intelligent Transportation Systems - ITS):
-- **Phát hiện & Phân loại phương tiện (Vehicle Detection & Classification)**: Nhận diện chính xác 5 nhóm phương tiện đường bộ: **Ô tô con (Car)**, **Xe máy (Motorcycle)**, **Xe buýt (Bus)**, **Xe tải (Truck)**, **Xe đạp (Bicycle)**.
-- **Theo dõi đối tượng (Object Tracking)**: Sử dụng giải thuật **ByteTrack** để duy trì định danh (ID) cho từng phương tiện qua chuỗi khung hình video.
-- **Đếm xe tự động qua vạch kẻ ảo (Virtual Line Crossing)**: Thống kê lưu lượng phương tiện theo loại và hướng di chuyển mà không bị đếm lặp.
-- **Giao diện Demo trực quan**:
-  - Giao diện OpenCV thời gian thực (CLI / Webcam / Video).
-  - Giao diện Web tương tác hiện đại bằng **Streamlit** phục vụ thuyết trình và chấm điểm đồ án.
-- **Xuất dữ liệu thống kê (Data Logging)**: Tự động ghi nhận mốc thời gian (timestamp), ID xe, phân loại phương tiện và hướng di chuyển ra file CSV phục vụ phân tích báo cáo.
+- Nhận diện xe đạp, ô tô, xe máy, xe buýt và xe tải.
+- Theo dõi ID và đếm xe khi cắt qua vạch ảo; hỗ trợ vùng ROI.
+- Chạy qua CLI/OpenCV hoặc giao diện web Streamlit.
+- Lưu kết quả cục bộ dạng CSV; tùy chọn lưu phiên và sự kiện vào PostgreSQL.
+- Huấn luyện và đánh giá model bằng các script trong thư mục gốc.
 
----
+> Ước lượng tốc độ phụ thuộc hiệu chuẩn camera và giả định phối cảnh. Không dùng kết quả làm thiết bị đo tốc độ đã được chứng nhận.
 
-## 🏗️ Kiến trúc hệ thống (System Architecture)
+## Yêu cầu
 
-```mermaid
-graph LR
-    A["Nguồn vào<br/>(Camera / Video / Ảnh)"] --> B["VehicleDetector<br/>(YOLOv8 Detection)"]
-    B --> C["ByteTrack<br/>(Object Tracking)"]
-    C --> D["VehicleCounter<br/>(Line Crossing & Logging)"]
-    D --> E["Visualizer<br/>(HUD, Trajectory, Boxes)"]
-    E --> F["OpenCV GUI / Video File"]
-    E --> G["Streamlit Web Dashboard"]
-    D --> H["File log CSV<br/>(data/output/*.csv)"]
+- Python 3.10 trở lên.
+- Windows, Linux hoặc macOS; webcam chỉ dùng được khi hệ điều hành và OpenCV truy cập được thiết bị.
+- CPU để chạy cơ bản; CUDA tùy chọn. Cài PyTorch phù hợp với hệ điều hành/CUDA trước nếu cần GPU.
+- PostgreSQL chỉ bắt buộc khi dùng lịch sử, người dùng hoặc sự kiện lưu trong cơ sở dữ liệu.
+
+## Cài đặt
+
+```powershell
+py -3.10 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
 ```
 
----
+Trên Linux/macOS, tạo môi trường bằng `python3 -m venv .venv` và kích hoạt qua `source .venv/bin/activate`.
 
-## 📂 Cấu trúc thư mục dự án
+Model mặc định được đặt tại `models/yolov8n.pt`; Ultralytics có thể tải model nền khi chạy lần đầu. Có thể truyền model khác bằng `--model` cho CLI. Dữ liệu mẫu và dataset huấn luyện không được đóng gói trong repository; đặt chúng tại đường dẫn được truyền cho chương trình hoặc cấu hình trong script huấn luyện. Chỉ dùng dữ liệu/model mà bạn có quyền sử dụng.
+
+## Chạy ứng dụng
+
+Giao diện web:
+
+```powershell
+streamlit run app_streamlit.py
+```
+
+CLI với camera, video hoặc ảnh:
+
+```powershell
+python main.py --source 0
+python main.py --source data/samples/traffic.mp4 --save
+python main.py --source data/samples/traffic.jpg --save
+```
+
+Các tùy chọn hữu ích: `--model PATH`, `--conf 0.35`, `--line-y 0.65`, `--device cpu|cuda`, `--no-show`. Thêm cả `--camera-id ID --location-id ID` để ghi phiên và sự kiện vào PostgreSQL. Khi thiếu hai ID này, chế độ CLI vẫn có thể xuất CSV cục bộ.
+
+Kết quả được ghi vào `data/output/`. Phím điều khiển cửa sổ OpenCV: `q`/`Esc` thoát, `p` tạm dừng, `h` bật/tắt heatmap, `s` chụp ảnh và `r` đặt lại bộ đếm.
+
+## PostgreSQL và migration
+
+1. Tạo database và user PostgreSQL riêng cho ứng dụng.
+2. Sao chép cấu hình mẫu rồi thay bằng thông tin riêng:
+
+   ```powershell
+   Copy-Item .streamlit/secrets.toml.example .streamlit/secrets.toml
+   ```
+
+3. Đặt `database_url`, `local_admin_username` và `local_admin_password` trong `.streamlit/secrets.toml`. Dùng mật khẩu mạnh, không commit file secrets. Có thể dùng biến môi trường `DATABASE_URL` thay cho `database_url`.
+4. Chạy migration và mở ứng dụng:
+
+   ```powershell
+   python -m alembic upgrade head
+   streamlit run app_streamlit.py
+   ```
+
+Tạo backup PostgreSQL bằng `scripts/backup_postgres.ps1` (cần `pg_dump` trong PATH). Lưu backup ở nơi an toàn và kiểm tra quy trình khôi phục trước khi vận hành thật. Sau khi cập nhật code có migration mới, chạy `python -m alembic upgrade head`.
+
+## Huấn luyện và đánh giá
+
+Các tiện ích `train.py`, `evaluate.py` và `compare_runs.py` làm việc với cấu hình dataset YOLO và các thư mục run được chỉ định trong tham số của script. Dataset cần có quyền truy cập, cấu trúc YOLO hợp lệ và file YAML cấu hình. Kết quả huấn luyện có thể lớn; nên lưu bên ngoài Git hoặc dùng kho artifact phù hợp.
+
+Benchmark đã lưu trong `runs/detect/` là kết quả của các lần chạy cụ thể, không phải cam kết hiệu năng chung. Để so sánh công bằng, hãy ghi rõ dataset/split, model, cấu hình, thiết bị, phiên bản thư viện và thời gian đo; không so trực tiếp FPS nếu phần cứng hoặc cách đo khác nhau.
+
+## Kiểm tra chất lượng
+
+```powershell
+python -m unittest discover -s tests -v
+python test_system.py
+```
+
+Kiểm thử đơn vị không cần GPU. Smoke test hệ thống có thể cần model, nguồn video/ảnh và cấu hình phù hợp. GitHub Actions tự chạy unit tests khi push hoặc pull request.
+
+## Cấu trúc chính
 
 ```text
-RoadDetectionAI/
-├── data/
-│   ├── samples/                # Thư mục chứa ảnh và video mẫu giao thông
-│   └── output/                 # Thư mục lưu kết quả ảnh/video sau xử lý
-├── models/
-│   └── yolov8n.pt              # Trọng số mô hình YOLOv8 Nano (tự động tải)
-├── src/
-│   ├── __init__.py             # Khởi tạo package
-│   ├── detector.py             # Lớp VehicleDetector: nạp model, lọc class phương tiện
-│   ├── tracker.py              # Lớp VehicleCounter: theo dõi quỹ đạo, thuật toán cắt vạch & vùng ROI
-│   └── visualizer.py           # Lớp Visualizer: vẽ HUD, Bounding box, vạch đếm, Heatmap, ROI
-├── tests/
-│   └── test_unit.py            # Bộ Unit Test (chạy nhanh không cần GPU)
-├── app_streamlit.py            # Giao diện Web tương tác Dashboard Streamlit
-├── main.py                     # File thực thi dòng lệnh / OpenCV Window
-├── test_system.py              # Kịch bản kiểm thử tích hợp toàn diện hệ thống
-├── requirements.txt            # Danh sách thư viện phụ thuộc
-└── README.md                   # Tài liệu hướng dẫn & Đề cương báo cáo
+app_streamlit.py       Dashboard web
+main.py                CLI/OpenCV
+src/                   Detector, tracker, xử lý ảnh/video, database
+tests/                 Unit tests
+migrations/            Alembic database migrations
+scripts/               Công cụ backup
+models/                Model weights (không bắt buộc commit)
+data/output/           Kết quả chạy cục bộ (không commit)
 ```
 
----
+## Bảo mật và quyền riêng tư
 
-## 🚀 Hướng dẫn cài đặt & Chạy chương trình
+Không đưa secrets, dữ liệu camera hoặc video có thông tin cá nhân vào Git. Hạn chế quyền truy cập database theo nguyên tắc cần thiết, bảo vệ backup và xác định thời hạn lưu/xóa dữ liệu trước khi triển khai.
 
-### 1. Kích hoạt môi trường ảo & Cài đặt thư viện
-Mở Terminal trong PyCharm hoặc PowerShell tại thư mục dự án:
-```powershell
-# Kích hoạt môi trường ảo
-.\.venv\Scripts\Activate.ps1
+## Giấy phép
 
-# Cài đặt các thư viện cần thiết
-pip install -r requirements.txt
-```
-
-### 2. Chạy giao diện Web Streamlit (Khuyên dùng để thuyết trình)
-```powershell
-streamlit run app_streamlit.py
-```
-
-### PostgreSQL, lịch sử và phân quyền
-
-Ứng dụng dùng PostgreSQL để lưu địa điểm, camera, phiên xử lý và sự kiện xe. Cài dependency rồi cấu hình `.streamlit/secrets.toml` từ file mẫu:
-
-```powershell
-pip install -r requirements.txt
-Copy-Item .streamlit/secrets.toml.example .streamlit/secrets.toml
-alembic upgrade head
-streamlit run app_streamlit.py
-```
-
-`local_admin_username` và `local_admin_password` trong secrets là tài khoản quản trị nội bộ dùng cho lần đăng nhập đầu tiên. Mật khẩu được băm trước khi lưu vào PostgreSQL. Admin có thể tạo thêm user, địa điểm và camera trong sidebar; viewer chỉ được xử lý và tra cứu dữ liệu theo quyền ứng dụng. `DATABASE_URL` cũng có thể đặt bằng biến môi trường thay cho `database_url` trong secrets.
-
-Các migration mới bổ sung trạng thái phiên, timestamp theo frame, chống trùng event và phân trang lịch sử. Sau khi cập nhật code, chạy:
-
-```powershell
-python -m alembic upgrade head
-```
-
-Tạo backup thủ công bằng PowerShell (lệnh sẽ hỏi mật khẩu PostgreSQL):
-
-```powershell
-.\scripts\backup_postgres.ps1
-```
-
-Khi chạy CLI, truyền `--camera-id` và `--location-id` để ghi event vào PostgreSQL; nếu không truyền hai tham số này, CLI vẫn chỉ xuất CSV cục bộ để tương thích các lệnh cũ:
-
-```powershell
-python main.py --source data/samples/traffic.mp4 --save --camera-id 1 --location-id 1
-```
-Trình duyệt sẽ tự động mở trang web dashboard tại địa chỉ `http://localhost:8501`. Tại đây bạn có thể:
-- Kéo thả video hoặc chọn video mẫu có sẵn.
-- Tùy chỉnh thanh trượt độ tin cậy (Confidence) và vị trí vạch đếm ảo.
-- Xem biểu đồ thống kê lưu lượng xe thời gian thực.
-
-### 3. Chạy bằng mã nguồn chính (OpenCV Window)
-
-- **Nhận diện trên Webcam thời gian thực:**
-  ```powershell
-  python main.py --source 0
-  ```
-- **Nhận diện trên Video file:**
-  ```powershell
-  python main.py --source data/samples/traffic.mp4
-  ```
-- **Nhận diện trên Video và Lưu video + log CSV ra thư mục data/output/:**
-  ```powershell
-  python main.py --source data/samples/traffic.mp4 --save
-  ```
-- **Nhận diện trên Ảnh tĩnh:**
-  ```powershell
-  python main.py --source data/samples/traffic.jpg --save
-  ```
-
-### ⌨️ Các phím tắt khi chạy trên OpenCV:
-- `q` hoặc `ESC`: Thoát chương trình.
-- `p`: Tạm dừng (Pause) / Tiếp tục video.
-- `h`: Bật / Tắt bản đồ nhiệt mật độ giao thông (**Heatmap**).
-- `s`: Chụp ảnh màn hình (Snapshot) và lưu vào thư mục `data/output/`.
-- `r`: Khởi tạo lại (Reset) bộ đếm xe về 0.
-
-### 4. Kiểm thử phần mềm (Testing)
-- **Chạy bộ Unit Test tự động (Không cần GPU, chạy < 0.2s):**
-  ```powershell
-  python -m unittest discover tests
-  ```
-- **Chạy kiểm thử tích hợp toàn hệ thống (End-to-End Smoke Test):**
-  ```powershell
-  python test_system.py
-  ```
-
----
-
-## 📊 Kết quả thực nghiệm & Benchmark mô hình (Model Performance)
-
-Dữ liệu benchmark được trích xuất từ các lần huấn luyện thực tế trong `runs/detect/`:
-
-| Thứ hạng | Mô hình | Kích thước | Epoch | Precision | Recall | mAP@50 | mAP@50-95 | Tốc độ / Thiết bị |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **1 (Tốt nhất)** | **traffic_model-2 (YOLOv8n)** | 6.5 MB | 30 | **82.5%** | **82.3%** | **88.9%** | **68.4%** | ~45 FPS (CUDA GPU) |
-| 2 | traffic_model_v2 (YOLOv8s) | 22.6 MB | 3 | 83.6% | 67.0% | 75.0% | 51.4% | ~25 FPS (CUDA GPU) |
-| 3 | traffic_model (YOLOv8n) | 6.5 MB | 1 | 79.5% | 60.0% | 67.5% | 47.0% | ~45 FPS (CUDA GPU) |
-
-> **Nhận xét chuyên môn cho đồ án:** Mô hình **YOLOv8n (traffic_model-2)** sau khi fine-tune 30 epochs đạt độ chính xác cân bằng cao nhất (**mAP@50 đạt 88.9%**), kích thước nhỏ gọn (6.5 MB) và tốc độ xử lý đáp ứng hoàn hảo yêu cầu thời gian thực (real-time) trên hệ thống camera giám sát thông minh.
-
----
-- Link tải dataset mẫu: https://drive.google.com/drive/folders/1u2a9F1EqX_Y2ljNr-AsNs9XWLy5n0p1Z?hl=vi
+Chưa có file giấy phép ở repository này. Hãy xác định giấy phép cho mã nguồn và kiểm tra riêng điều khoản của model, dataset và các thư viện trước khi phân phối.

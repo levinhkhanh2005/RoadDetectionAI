@@ -81,4 +81,12 @@ backups/
 # Logs & Test caches
 *.log
 .pytest_cache/
+.ruff_cache/
+
+# Local environment and generated model outputs
+.env.*
+!.env.example
+runs/detect/*/
+!runs/detect/runs_benchmark_report.csv
+!runs/detect/runs_benchmark_report.md
 AGENTS.md
