@@ -121,7 +121,7 @@ class TestGeometryAndTracker(unittest.TestCase):
         self.assertTrue(os.path.exists(test_path))
 
         with open(test_path, "r", encoding="utf-8") as f:
-            lines = [l.strip() for l in f.readlines()]
+            lines = [line.strip() for line in f.readlines()]
             self.assertEqual(lines[0], "timestamp,track_id,class_en,class_vi,direction,x,y,speed_kmh,speed_avg_kmh,speed_max_kmh")
             self.assertIn("bus,Xe buyt", lines[1])
 
